@@ -13,23 +13,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Theos, iOS Toolchain & SDK
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y fakeroot git perl make unzip curl xz-utils dpkg-dev libtinfo6
-          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
-          
-          # Скачиваем и распаковываем iOS toolchain для Linux
-          mkdir -p "$HOME/theos/toolchain/linux/iphone"
-          curl -L https://github.com/sbingner/llvm-project/releases/download/v14.0.0-1/linux-ios-arm64e-clang-toolchain.tar.lzma | tar --lzma -xf - -C "$HOME/theos/toolchain/linux/iphone" --strip-components=1
-          
-          # Скачиваем актуальный ldid для Linux
-          curl -Lo "$HOME/theos/bin/ldid" https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64
-          chmod +x "$HOME/theos/bin/ldid"
-          
-          # Скачиваем iOS SDK
-          mkdir -p "$HOME/theos/sdks"
-          curl -L https://github.com/theos/sdks/archive/master.tar.gz | tar -xz -C "$HOME/theos/sdks" --strip-components=1
+      - name: Setup Theos
+        uses: beerpiss/theos-action@v1
+        with:
+          theos-dir: ${{ github.workspace }}/theos
 
       - name: Find and Extract ZIP
         run: |
@@ -56,8 +43,8 @@ jobs:
       - name: Build Rootless .deb
         run: |
           cd build_src
-          make clean THEOS="$HOME/theos" || true
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless THEOS="$HOME/theos"
+          make clean THEOS="${{ github.workspace }}/theos" || true
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless THEOS="${{ github.workspace }}/theos"
 
       - name: Upload .deb Artifact
         uses: actions/upload-artifact@v4
