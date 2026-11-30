@@ -16,9 +16,10 @@ jobs:
       - name: Install Theos & Dependencies
         run: |
           brew install ldid xz dpkg
-          git clone --recursive https://github.com/theos/theos.git $HOME/theos
-          mkdir -p $HOME/theos/sdks
-          curl -L https://github.com/theos/sdks/archive/master.tar.gz | tar -xz -C $HOME/theos/sdks --strip-components=1
+          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          mkdir -p "$HOME/theos/sdks"
+          curl -L https://github.com/theos/sdks/archive/master.tar.gz | tar -xz -C "$HOME/theos/sdks" --strip-components=1
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
 
       - name: Find and Extract ZIP
         run: |
@@ -31,7 +32,6 @@ jobs:
           mkdir -p build_src
           unzip -q "$ZIP_FILE" -d build_src
           
-          # Если внутри архива была корневая папка, вытаскиваем её содержимое на уровень build_src
           if [ ! -f build_src/Makefile ]; then
             SUBDIR=$(find build_src -maxdepth 2 -name "Makefile" -exec dirname {} \; | head -n 1)
             if [ -n "$SUBDIR" ]; then
@@ -39,18 +39,16 @@ jobs:
             fi
           fi
           
-          # Выставляем права на скрипты DEBIAN, иначе dpkg-deb выдаст ошибку
           if [ -d build_src/layout/DEBIAN ]; then
             chmod 0755 build_src/layout/DEBIAN/*
           fi
 
       - name: Build Rootless .deb
-        env:
-          THEOS: ${{ env.HOME }}/theos
         run: |
           cd build_src
-          make clean || true
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+          export THEOS="$HOME/theos"
+          make clean THEOS="$HOME/theos" || true
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless THEOS="$HOME/theos"
 
       - name: Upload .deb Artifact
         uses: actions/upload-artifact@v4
