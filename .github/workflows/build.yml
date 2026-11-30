@@ -13,30 +13,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Theos & Toolchain
+      - name: Install Theos via Official Installer
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot git perl make unzip curl xz-utils dpkg-dev libtinfo6 zstd
+          sudo apt-get install -y fakeroot git perl make unzip curl xz-utils dpkg-dev libtinfo6 zstd ca-certificates
           
-          # Ставим сам Theos
-          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          # Официальный скрипт установки Theos + Procursus toolchain + SDK
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos.sh)"
           
-          # Скачиваем рабочий iOS toolchain для Linux от Procursus / Theos
-          mkdir -p "$HOME/theos/toolchain/linux/iphone"
-          curl -fL "https://github.com/sbingner/llvm-project/releases/download/v14.0.0-1/linux-ios-arm64e-clang-toolchain.tar.lzma" -o /tmp/toolchain.tar.lzma
-          tar --lzma -xf /tmp/toolchain.tar.lzma -C "$HOME/theos/toolchain/linux/iphone" --strip-components=1
-          rm /tmp/toolchain.tar.lzma
-          
-          # Проверяем, что clang на месте
+          # Проверяем наличие компилятора
           "$HOME/theos/toolchain/linux/iphone/bin/clang" --version
-          
-          # Актуальный ldid для подписи Mach-O
-          curl -fL "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64" -o "$HOME/theos/bin/ldid"
-          chmod +x "$HOME/theos/bin/ldid"
-          
-          # Свежие iOS SDK
-          mkdir -p "$HOME/theos/sdks"
-          curl -fL "https://github.com/theos/sdks/archive/master.tar.gz" | tar -xz -C "$HOME/theos/sdks" --strip-components=1
 
       - name: Find and Extract ZIP
         run: |
