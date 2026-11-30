@@ -18,8 +18,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y fakeroot git perl make unzip curl xz-utils dpkg-dev libtinfo6 zstd ca-certificates
           
-          # Официальный скрипт установки Theos + Procursus toolchain + SDK
-          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos.sh)"
+          # Актуальный официальный скрипт установки Theos (без .sh)
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)" -- --non-interactive
           
           # Проверяем наличие компилятора
           "$HOME/theos/toolchain/linux/iphone/bin/clang" --version
