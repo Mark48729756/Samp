@@ -13,11 +13,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Theos & Dependencies
+      - name: Install Theos, iOS Toolchain & SDK
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot git perl clang llvm lld make unzip curl xz-utils dpkg-dev
+          sudo apt-get install -y fakeroot git perl make unzip curl xz-utils dpkg-dev libtinfo6
           git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          
+          # Скачиваем и распаковываем iOS toolchain для Linux
+          mkdir -p "$HOME/theos/toolchain/linux/iphone"
+          curl -L https://github.com/sbingner/llvm-project/releases/download/v14.0.0-1/linux-ios-arm64e-clang-toolchain.tar.lzma | tar --lzma -xf - -C "$HOME/theos/toolchain/linux/iphone" --strip-components=1
           
           # Скачиваем актуальный ldid для Linux
           curl -Lo "$HOME/theos/bin/ldid" https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64
