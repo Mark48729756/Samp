@@ -7,16 +7,36 @@ on:
 
 jobs:
   build-tweak:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Theos
-        uses: beerpiss/theos-action@v1
-        with:
-          theos-dir: ${{ github.workspace }}/theos
+      - name: Install Theos & Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fakeroot git perl make unzip curl xz-utils dpkg-dev libtinfo6 zstd
+          
+          # Ставим сам Theos
+          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          
+          # Скачиваем рабочий iOS toolchain для Linux от Procursus / Theos
+          mkdir -p "$HOME/theos/toolchain/linux/iphone"
+          curl -fL "https://github.com/sbingner/llvm-project/releases/download/v14.0.0-1/linux-ios-arm64e-clang-toolchain.tar.lzma" -o /tmp/toolchain.tar.lzma
+          tar --lzma -xf /tmp/toolchain.tar.lzma -C "$HOME/theos/toolchain/linux/iphone" --strip-components=1
+          rm /tmp/toolchain.tar.lzma
+          
+          # Проверяем, что clang на месте
+          "$HOME/theos/toolchain/linux/iphone/bin/clang" --version
+          
+          # Актуальный ldid для подписи Mach-O
+          curl -fL "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64" -o "$HOME/theos/bin/ldid"
+          chmod +x "$HOME/theos/bin/ldid"
+          
+          # Свежие iOS SDK
+          mkdir -p "$HOME/theos/sdks"
+          curl -fL "https://github.com/theos/sdks/archive/master.tar.gz" | tar -xz -C "$HOME/theos/sdks" --strip-components=1
 
       - name: Find and Extract ZIP
         run: |
@@ -43,8 +63,8 @@ jobs:
       - name: Build Rootless .deb
         run: |
           cd build_src
-          make clean THEOS="${{ github.workspace }}/theos" || true
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless THEOS="${{ github.workspace }}/theos"
+          make clean THEOS="$HOME/theos" || true
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless THEOS="$HOME/theos"
 
       - name: Upload .deb Artifact
         uses: actions/upload-artifact@v4
