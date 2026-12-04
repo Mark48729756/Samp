@@ -1,73 +1,35 @@
-name: Build Rootless Deb from ZIP
-
-on:
-  push:
-    branches: [ main, master ]
-  workflow_dispatch:
+name: Build LocalAI from ZIP
+on: [push, workflow_dispatch]
 
 jobs:
-  build-tweak:
-    runs-on: ubuntu-24.04
-
+  apk:
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Install Theos via Official Installer
+      - name: Unpack LocalAI.zip
         run: |
-          sudo apt-get update
-          sudo apt-get install -y fakeroot git perl make unzip curl xz-utils dpkg-dev libtinfo6 zstd ca-certificates
-          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)" -- --non-interactive
-          "$HOME/theos/toolchain/linux/iphone/bin/clang" --version
+          unzip -q -o LocalAI.zip -d work
+          if [ -d work/LocalAI ]; then
+            echo "PROJ_DIR=work/LocalAI" >> "$GITHUB_ENV"
+          else
+            echo "PROJ_DIR=work" >> "$GITHUB_ENV"
+          fi
 
-      - name: Find, Extract & Build Rootless .deb
-        run: |
-          ZIP_FILE=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ZIP архив не найден!"
-            exit 1
-          fi
-          echo "Найден архив: $ZIP_FILE"
-          
-          mkdir -p build_src
-          unzip -q "$ZIP_FILE" -d build_src
-          
-          # Ищем главный Makefile (исключая подпроект LockTime26Prefs и папку __MACOSX)
-          MAKEFILE_PATH=$(find build_src -name "Makefile" ! -path "*__MACOSX*" ! -path "*Prefs*" | head -n 1)
-          if [ -z "$MAKEFILE_PATH" ]; then
-            echo "Makefile не найден внутри архива! Содержимое build_src:"
-            find build_src -maxdepth 3
-            exit 1
-          fi
-          
-          SRC_DIR=$(dirname "$MAKEFILE_PATH")
-          echo "Рабочая папка проекта: $SRC_DIR"
-          cd "$SRC_DIR"
-          
-          # Выставляем права на скрипты DEBIAN
-          if [ -d layout/DEBIAN ]; then
-            chmod 0755 layout/DEBIAN/*
-          fi
-          
-          # Собираем пакет и складываем в единую папку output_deb
-          make clean THEOS="$HOME/theos" || true
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless THEOS="$HOME/theos"
-          
-          mkdir -p "$GITHUB_WORKSPACE/output_deb"
-          cp packages/*.deb "$GITHUB_WORKSPACE/output_deb/"
-
-      - name: Upload .deb Artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/setup-java@v4
         with:
-          name: LockTime26-Rootless-Deb
-          path: output_deb/*.deb
+          distribution: temurin
+          java-version: 17
 
-      - name: Create GitHub Release with .deb
-        if: startsWith(github.ref, 'refs/heads/')
-        uses: softprops/action-gh-release@v2
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          tag_name: v2.0-${{ github.run_number }}
-          name: LockTime26 v2.0 (Build #${{ github.run_number }})
-          files: output_deb/*.deb
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          gradle-version: "8.7"
+
+      - name: Build Debug APK
+        working-directory: ${{ env.PROJ_DIR }}
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LocalAI-apk
+          path: ${{ env.PROJ_DIR }}/app/build/outputs/apk/debug/*.apk
